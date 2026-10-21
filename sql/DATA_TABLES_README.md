@@ -3,6 +3,12 @@
 Installs the Oracle tables, sample data, spatial inventory data, and property
 graph used by the demo. Target schema: `FINANCIAL` in `paulparkdb`.
 
+Complete this setup before creating or updating the Select AI profile or
+running `verify_gemini37.sql`. A profile `object_list` is an allowlist of
+existing database objects; it does not install the tables. In particular, the
+quarter verification query requires the seeded
+`FINANCIAL.SC_INVENTORY_RISK_SUMMARY` table.
+
 ## Audit and privileges
 
 Run the read-only audit as the target schema:
@@ -34,6 +40,27 @@ geography, and deterministic demo data including `SKU-500`.
 
 The scripts are intended to be rerunnable. Review errors and existing-object
 messages; do not drop objects in a shared database.
+
+If only the inventory-risk summary is missing and `SC_PRODUCTS` plus
+`SC_WAREHOUSES` already exist, run the last two scripts above as `FINANCIAL`:
+
+```sql
+@sql/setup_inventory_risk_demo_schema.sql
+@sql/seed_inventory_risk_demo_data.sql
+```
+
+Then confirm the table and seeded quarter before running the profile smoke
+query:
+
+```sql
+select table_name
+from user_tables
+where table_name = 'SC_INVENTORY_RISK_SUMMARY';
+
+select distinct quarter_label
+from financial.sc_inventory_risk_summary
+order by quarter_label;
+```
 
 ## Verify
 

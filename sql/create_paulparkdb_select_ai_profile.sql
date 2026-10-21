@@ -19,10 +19,48 @@ define model = 'gemini-3.7-flash'
 
 declare
     l_count number;
+    l_missing varchar2(4000);
     l_attributes clob;
 begin
     if sys_context('USERENV', 'SESSION_USER') <> 'FINANCIAL' then
         raise_application_error(-20001, 'Connect as FINANCIAL before running this script.');
+    end if;
+
+    select listagg(required.object_name, ', ')
+               within group (order by required.object_name)
+      into l_missing
+      from (
+          select 'SC_INVENTORY_RISK_SUMMARY' as object_name from dual
+          union all select 'SC_PRODUCTS' from dual
+          union all select 'SC_WAREHOUSES' from dual
+          union all select 'SC_SUPPLIERS' from dual
+          union all select 'SC_PLANTS' from dual
+          union all select 'SC_PORTS' from dual
+          union all select 'SC_ALERTS' from dual
+          union all select 'SC_SUPPLIER_PLANT' from dual
+          union all select 'SC_PLANT_PORT' from dual
+          union all select 'SC_PORT_WAREHOUSE' from dual
+          union all select 'SC_WAREHOUSE_PRODUCT' from dual
+          union all select 'SC_ALERT_PORT' from dual
+          union all select 'SC_WAREHOUSE_GEO' from dual
+          union all select 'SC_WAREHOUSE_RISK_SNAPSHOT' from dual
+          union all select 'SC_INVENTORY_RISK_DEMO_V' from dual
+      ) required
+     where not exists (
+         select 1
+           from user_objects existing
+          where existing.object_name = required.object_name
+            and existing.object_type in ('TABLE', 'VIEW', 'MATERIALIZED VIEW')
+     );
+
+    if l_missing is not null then
+        raise_application_error(
+            -20003,
+            'Required FINANCIAL demo objects are missing: ' || l_missing ||
+            '. Complete sql/DATA_TABLES_README.md first; for inventory risk run ' ||
+            'setup_inventory_risk_demo_schema.sql and seed_inventory_risk_demo_data.sql ' ||
+            'as FINANCIAL after the supply-chain schema and seed scripts.'
+        );
     end if;
 
     select count(*)
